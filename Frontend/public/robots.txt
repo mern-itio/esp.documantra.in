@@ -1,0 +1,13 @@
+# ESP SaaS app (esp.documantra.in) — marketing site is https://documantra.in
+# Allow /login and /signup without query params so Googlebot reads the noindex meta tag
+# and drops them from Search Console, while blocking query-param crawl traps & app routes.
+User-agent: *
+Disallow: /signup?*
+Disallow: /login?*
+Disallow: /dashboard
+Disallow: /documents
+Disallow: /e-sign
+Disallow: /templates
+Disallow: /settings
+Disallow: /admin
+Disallow: /api
