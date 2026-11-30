@@ -1381,7 +1381,7 @@ const addSignature = async (req, res) => {
 
     const isPublicSign = String(req.originalUrl || req.baseUrl || '').includes('/api/e-sign/public/');
     if (isPublicSign && mode === 'Recipient') {
-      const { qualifiesEnvelopeForVSign } = require('../utils/vsignConfigPolicy');
+      const { qualifiesEnvelopeForVSign, isVSignEnabledAndReady } = require('../utils/vsignConfigPolicy');
       const { permissionRequiresAadhaar } = require('../utils/vsignAuthRequirement');
       const envelopeMeta = await Envelope.findById(envelopeId)
         .select('signatureType envelopetype')
@@ -1390,7 +1390,7 @@ const addSignature = async (req, res) => {
       const authRequiresAadhaar = permission
         ? await permissionRequiresAadhaar(permission.authLevel)
         : false;
-      if (qualifiesEnvelopeForVSign(envelopeMeta) || authRequiresAadhaar) {
+      if (qualifiesEnvelopeForVSign(envelopeMeta) || (authRequiresAadhaar && isVSignEnabledAndReady())) {
         signatureMethod = 'aadhaarSignature';
         signatureProvider = 'vSign';
       }
@@ -1627,7 +1627,7 @@ const completeSignature = async(req, res)=>{
       console.log(resPendingFields);
       if(resPendingFields.length === 0 ){
         const { mergeSigningEvidence, sanitizeSigningEvidence, isAadhaarSigningVerified } = require('../utils/signingEvidenceHelper');
-        const { qualifiesEnvelopeForVSign } = require('../utils/vsignConfigPolicy');
+        const { qualifiesEnvelopeForVSign, isVSignEnabledAndReady } = require('../utils/vsignConfigPolicy');
         const { permissionRequiresAadhaar } = require('../utils/vsignAuthRequirement');
         const RecipientPermission = require('../models/RecipientPermission');
         const permission = await RecipientPermission.findOne({ envelopeId, recipientId });
@@ -1635,7 +1635,7 @@ const completeSignature = async(req, res)=>{
           ? await permissionRequiresAadhaar(permission.authLevel)
           : false;
         const requiresAadhaarVSign =
-          qualifiesEnvelopeForVSign(envelope) || authRequiresAadhaar;
+          qualifiesEnvelopeForVSign(envelope) || (authRequiresAadhaar && isVSignEnabledAndReady());
         if (
           requiresAadhaarVSign &&
           !isAadhaarSigningVerified(permission?.signingEvidence || {})
@@ -1751,8 +1751,11 @@ const completeSignature = async(req, res)=>{
             remainingRecipent:false
           });
           }catch (err){
-            console.log("Error In completing the Signature");
-            return res.status(400).json({message:"Something went wrong",err});
+            console.error("Error In completing the Signature:", err);
+            return res.status(400).json({
+              message: err?.message || "Something went wrong",
+              error: err?.message || String(err),
+            });
           }
         }else{
           try{
@@ -1779,8 +1782,11 @@ const completeSignature = async(req, res)=>{
             remainingRecipent:true
           });
           }catch(err){
-            console.log("Something went wrong",err);
-            return res.status(400).json({message:"Something went wrong", err});
+            console.error("Error completing signature (next recipient):", err);
+            return res.status(400).json({
+              message: err?.message || "Something went wrong",
+              error: err?.message || String(err),
+            });
           }
         }
 

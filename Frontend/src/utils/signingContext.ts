@@ -118,29 +118,31 @@ function parseClient(ua: string) {
 async function fetchIpGeo(ip: string): Promise<Partial<SigningContextPayload>> {
   if (!ip) return {};
   try {
-    const res = await fetch(
-      `https://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,message,country,countryCode,regionName,city,zip,lat,lon,timezone,isp,org,as,query`,
-    );
+    // ip-api.com rejects HTTPS on the free tier (403 Forbidden); ipwho.is supports HTTPS + CORS.
+    const res = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`);
     if (!res.ok) return {};
     const data = await res.json();
-    if (data?.status !== 'success') return {};
-    const location = [data.city, data.regionName, data.country].filter(Boolean).join(', ');
+    if (data?.success !== true) return {};
+    const location = [data.city, data.region, data.country].filter(Boolean).join(', ');
+    const tz = typeof data.timezone === 'object' ? data.timezone?.id : data.timezone;
     return {
-      ip: data.query || ip,
+      ip: data.ip || ip,
       location,
       geoCoords:
-        data.lat != null && data.lon != null ? `${data.lat}, ${data.lon}` : undefined,
-      latitude: typeof data.lat === 'number' ? data.lat : undefined,
-      longitude: typeof data.lon === 'number' ? data.lon : undefined,
+        data.latitude != null && data.longitude != null
+          ? `${data.latitude}, ${data.longitude}`
+          : undefined,
+      latitude: typeof data.latitude === 'number' ? data.latitude : undefined,
+      longitude: typeof data.longitude === 'number' ? data.longitude : undefined,
       city: data.city || undefined,
-      region: data.regionName || undefined,
+      region: data.region || undefined,
       country: data.country || undefined,
-      countryCode: data.countryCode || undefined,
-      zip: data.zip || undefined,
-      timezone: data.timezone || undefined,
-      isp: data.isp || undefined,
-      org: data.org || undefined,
-      asn: data.as || undefined,
+      countryCode: data.country_code || undefined,
+      zip: data.postal || undefined,
+      timezone: tz || undefined,
+      isp: data.connection?.isp || undefined,
+      org: data.connection?.org || undefined,
+      asn: data.connection?.asn ? `AS${data.connection.asn}` : undefined,
     };
   } catch {
     return {};
