@@ -337,7 +337,22 @@ async function prepareDocumentForFinalSigning(
         img = await pdfDoc.embedPng(bytes);
       }
 
-      page.drawImage(img, { x, y, width: w, height: h });
+      // Preserve aspect ratio (contain fit, centered) so signatures/stamps/initials never stretch
+      const imgW = img.width || w;
+      const imgH = img.height || h;
+      const imgAspect = imgW / imgH;
+      const boxAspect = w / h;
+      let drawW = w;
+      let drawH = h;
+      if (imgAspect > boxAspect) {
+        drawH = w / imgAspect;
+      } else {
+        drawW = h * imgAspect;
+      }
+      const drawX = x + (w - drawW) / 2;
+      const drawY = y + (h - drawH) / 2;
+
+      page.drawImage(img, { x: drawX, y: drawY, width: drawW, height: drawH });
     } else {
       // scale text size to match frontend appearance
       const textSize = Math.max(8, 10 * (page.getWidth() / BASE_PAGE_WIDTH));

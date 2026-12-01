@@ -1035,11 +1035,20 @@ async function generateAndStoreCompletionCertificate(envelopeId) {
     }
     timeline.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
 
+    const aadhaarUsed = Boolean(
+      vsignTx ||
+      mergedEvidence.aadhaarVerifiedAt ||
+      mergedEvidence.vsignVerifiedAt ||
+      verifiedAuthMethods.some((a) => /aadhaar|aadhar/i.test(String(a.type || a.name))),
+    );
+
     return {
       name: recipient.name || recipient.email || 'Signer',
       email: recipient.email || '',
       phone: recipient.phone || '',
-      aadhaarMasked: maskAadhaar(recipient.aadhaarNumber),
+      aadhaarMasked: aadhaarUsed
+        ? maskAadhaar(mergedEvidence.aadhaarLast4 || recipient.aadhaarNumber)
+        : '',
       evidence: mergedEvidence,
       timeline,
       cert,
