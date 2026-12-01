@@ -1759,15 +1759,17 @@ const completeSignature = async(req, res)=>{
           }
         }else{
           try{
-            await Notification.create({
-              userId: envelope.sender.toString(),
-              envelopeId: envelope._id,
-              recipientId: recipient._id,
-              recipientName: recipient.name,
-              envelopeSubject: envelope.subject,
-              type: 'signature_completed',
-              message: `${recipient.name} has signed "${envelope.subject}"`
-            });
+            if (recipient && envelope.sender) {
+              await Notification.create({
+                userId: envelope.sender.toString(),
+                envelopeId: envelope._id,
+                recipientId: recipient._id,
+                recipientName: recipient.name,
+                envelopeSubject: envelope.subject,
+                type: 'signature_completed',
+                message: `${recipient.name} has signed "${envelope.subject}"`
+              });
+            }
            // Advance to next signer in sequential mode only
            if (!isParallelSigningOrder(envelope.signingOrder)) {
              await sendToRecipients(envelope._id, envelope.subject, envelope.message, envelope?.sender);
